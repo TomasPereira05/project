@@ -1,0 +1,76 @@
+# Compose de producao. Uso:
+#   cp .env.prod.example .env.prod   (preencher os valores)
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Diferencas para o docker-compose.yml de desenvolvimento:
+# - todas as variaveis sao obrigatorias (":?"): se faltar alguma, o compose recusa arrancar;
+# - so o Caddy (80/443) fica exposto; o backend e o PostgreSQL ficam apenas na rede interna;
+# - o esquema e criado pelo Flyway no arranque do backend e os dados de teste nunca sao aplicados.
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jagoz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: jagoz
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jagoz -d jagoz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./kotlin/project
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      # Credenciais fora do URL: o Flyway escreve o URL nos logs no arranque.
+      DB_URL: jdbc:postgresql://postgres:5432/jagoz
+      SPRING_DATASOURCE_USERNAME: jagoz
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      EMAIL_HOST: ${EMAIL_HOST:?defina EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT:?defina EMAIL_PORT}
+      EMAIL_USERNAME: ${EMAIL_USERNAME:?defina EMAIL_USERNAME}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:?defina EMAIL_FROM_NAME}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD:?defina EMAIL_PASSWORD}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?defina STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?defina STRIPE_WEBHOOK_SECRET}
+      STRIPE_API_VERSION: ${STRIPE_API_VERSION:?defina STRIPE_API_VERSION}
+      APP_PUBLIC_URL: https://${DOMAIN:?defina DOMAIN}
+      R2_ENDPOINT: ${R2_ENDPOINT:?defina R2_ENDPOINT}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?defina R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?defina R2_SECRET_ACCESS_KEY}
+      R2_BUCKET: ${R2_BUCKET:?defina R2_BUCKET}
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:-10MB}
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:-10MB}
+    # sem "ports": so o Caddy fala com o backend
+
+  web:
+    build:
+      context: ./js
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Certificados TLS: tem de persistir, senao o Let's Encrypt aplica limites de emissao.
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pgdata:
+  caddy-data:
+  caddy-config:
