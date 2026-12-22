@@ -1,19 +1,3 @@
-drop schema if exists jagoz cascade;
-drop type if exists member_category cascade;
-drop type if exists member_status cascade;
-drop type if exists sponsor_type cascade;
-drop type if exists sponsorship_status cascade;
-drop type if exists user_role cascade;
-drop type if exists charge_type cascade;
-drop type if exists charge_status cascade;
-drop type if exists payment_status cascade;
-drop type if exists guardian_role cascade;
-drop type if exists file_owner_type cascade;
-drop type if exists file_kind cascade;
-drop type if exists event_status cascade;
-drop type if exists ticket_status cascade;
-drop type if exists ticket_price_type cascade;
-
 create schema if not exists jagoz;
 set search_path to jagoz;
 

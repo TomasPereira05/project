@@ -115,14 +115,9 @@ class RequestLoggingFilter(
             .split("/")
             .filter { it.isNotBlank() }
 
-    private fun clientIp(request: HttpServletRequest): String =
-        request
-            .getHeader("X-Forwarded-For")
-            ?.split(",")
-            ?.firstOrNull()
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: request.remoteAddr
+    // Com server.forward-headers-strategy=native, o Tomcat ja resolve o X-Forwarded-For
+    // apenas quando vem de um proxy interno; ler o header diretamente permitiria falsificar o IP.
+    private fun clientIp(request: HttpServletRequest): String = request.remoteAddr
 
     private fun truncate(
         value: String?,

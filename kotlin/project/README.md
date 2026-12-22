@@ -57,14 +57,14 @@ Para detalhes de configuração das integrações:
 
 ## Base de dados
 
-Criar uma base PostgreSQL e aplicar:
+O esquema é gerido por migrações Flyway em `modules/repository-jdbi/src/main/resources/db/migration` e aplicado automaticamente no arranque. Para ter dados de desenvolvimento, aplicar à mão numa base vazia:
 
 ```powershell
-psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f modules/repository-jdbi/src/sql/JagozSchema.sql
+psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f modules/repository-jdbi/src/main/resources/db/migration/V1__schema.sql
 psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f modules/repository-jdbi/src/sql/insert-test-data.sql
 ```
 
-O esquema usa o schema PostgreSQL `jagoz`.
+O esquema usa o schema PostgreSQL `jagoz`, onde fica também o histórico do Flyway (`flyway_schema_history`). Alterações ao esquema fazem-se com uma migração nova (`V2__...sql`), nunca editando uma já aplicada.
 
 ## Correr
 
