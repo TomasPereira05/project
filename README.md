@@ -16,6 +16,7 @@ A documentação da API está em `docs/openapi.yaml`.
 - [Configuração](#configuração)
 - [Como correr](#como-correr)
 - [Como correr com Docker](#como-correr-com-docker)
+- [Produção](#produção)
 - [Contas de desenvolvimento](#contas-de-desenvolvimento)
 - [Testes](#testes)
 - [Documentação adicional](#documentação-adicional)
@@ -66,9 +67,13 @@ CREATE DATABASE jagoz;
 4. Aplicar o esquema e, se pretender dados de desenvolvimento, os dados de teste:
 
 ```powershell
-psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f kotlin/project/modules/repository-jdbi/src/sql/JagozSchema.sql
+psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f kotlin/project/modules/repository-jdbi/src/main/resources/db/migration/V1__schema.sql
 psql "postgresql://postgres:postgres@localhost:5432/jagoz" -f kotlin/project/modules/repository-jdbi/src/sql/insert-test-data.sql
 ```
+
+O esquema é gerido por migrações Flyway (`kotlin/project/modules/repository-jdbi/src/main/resources/db/migration`), aplicadas automaticamente no arranque do backend. Sem dados de teste, basta criar a base de dados vazia e arrancar o backend. Se o esquema já existir (aplicado à mão ou pelo Docker), o Flyway regista-o como versão 1 e aplica só as migrações seguintes.
+
+Alterações ao esquema fazem-se sempre com um ficheiro novo (`V2__descricao.sql`, `V3__...`). Nunca se edita uma migração já aplicada: o Flyway valida o checksum e recusa arrancar.
 
 O `DB_URL` usado pela aplicação deve apontar para essa base de dados, por exemplo:
 
@@ -113,7 +118,7 @@ Serviços expostos:
 - Backend: `http://localhost:8080`
 - PostgreSQL: `localhost:5432`, base `jagoz`, user `postgres`, password `postgres`
 
-O Compose aplica automaticamente `JagozSchema.sql` e `insert-test-data.sql` quando o volume da base de dados é criado pela primeira vez. Para recriar a base do zero:
+O Compose aplica automaticamente `V1__schema.sql` e `insert-test-data.sql` quando o volume da base de dados é criado pela primeira vez. Para recriar a base do zero:
 
 ```powershell
 docker compose down -v
@@ -121,6 +126,41 @@ docker compose up --build
 ```
 
 O backend recebe placeholders para Stripe, SMTP e R2 se essas variáveis não existirem no ambiente. Isto permite arrancar a aplicação localmente, mas os fluxos reais de pagamentos, email e upload para R2 precisam de credenciais verdadeiras.
+
+## Produção
+
+O deploy de produção usa `docker-compose.prod.yml`:
+
+- **Caddy** (`js/Dockerfile.prod` + `js/Caddyfile`): serve o build do React, encaminha `/api/*` para o backend e obtém o certificado HTTPS automaticamente. É o único serviço exposto (portas 80/443).
+- **Backend**: sem porta exposta; cria/atualiza o esquema com Flyway no arranque.
+- **PostgreSQL**: sem porta exposta; os dados de teste **nunca** são aplicados.
+
+Num servidor com Docker e um registo DNS a apontar para ele:
+
+```bash
+cp .env.prod.example .env.prod   # preencher todos os valores
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Se faltar alguma variável, o Compose recusa arrancar. Para testar localmente, usar `DOMAIN=localhost`.
+
+**Primeiro administrador:** criar a conta pelo registo normal da aplicação e depois promovê-la:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec postgres \
+  psql -U jagoz -d jagoz -c "UPDATE jagoz.users SET role = 'ADMIN' WHERE username = '<username>';"
+```
+
+**Antes de abrir aos sócios:** a base de dados começa vazia. Na área de admin, configurar:
+
+- uma época e ativá-la;
+- os grupos e escalões de equipas, com os preços;
+- o catálogo de patrocínios (opções de publicidade e locais no equipamento);
+- as outras modalidades.
+
+Sem isto, os registos de sócio, atleta e patrocinador e o pagamento de quotas não funcionam.
+
+**Stripe:** criar no dashboard (modo live) um webhook para `https://<DOMAIN>/api/payments/stripe/webhook` e usar o respetivo `whsec_...` em `STRIPE_WEBHOOK_SECRET`.
 
 ## Contas de desenvolvimento
 

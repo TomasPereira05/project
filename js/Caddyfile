@@ -1,0 +1,40 @@
+# DOMAIN vem do ambiente (ex.: jagoz.pt). O Caddy obtem e renova o certificado HTTPS sozinho.
+# Para testar localmente: DOMAIN=localhost (certificado local auto-assinado).
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API: encaminhada para o backend. O Caddy envia X-Forwarded-For/Proto e substitui
+	# os valores enviados pelo cliente, por isso o backend pode confiar neles.
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			# Durante um arranque/reinicio do backend, o pedido espera ate 30s
+			# que o backend responda em vez de receber logo erro 502.
+			lb_try_duration 30s
+			lb_try_interval 500ms
+		}
+	}
+
+	# Frontend: ficheiros estaticos do build do Vite, com fallback para o React Router.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+
+		# Ficheiros em /assets tem hash no nome: podem ficar em cache para sempre.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		# Tudo o resto (index.html e rotas do React Router) tem de ser revalidado,
+		# senao os browsers podem continuar com uma versao antiga depois de um deploy.
+		@notAssets not path /assets/*
+		header @notAssets Cache-Control "no-cache"
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

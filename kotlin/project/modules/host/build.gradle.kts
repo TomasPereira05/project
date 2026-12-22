@@ -25,6 +25,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.flywaydb:flyway-core")
+    implementation("org.flywaydb:flyway-database-postgresql")
 
     implementation(libs.jdbi.core)
     implementation(libs.postgresql)
@@ -88,7 +91,7 @@ tasks.register<Exec>("buildImagePostgresTest") {
         dockerImageTagPostgresTest,
         "-f",
         "tests/Dockerfile-postgres-test",
-        "../repository-jdbi",
+        "..",
     )
 }
 

@@ -1,5 +1,5 @@
 -- Test data for local development.
--- Auto-applied by Docker (docker-entrypoint-initdb.d) right after JagozSchema.sql.
+-- Auto-applied by Docker (docker-entrypoint-initdb.d) right after the V1__schema.sql migration.
 -- Designed for a fresh DB: SERIAL ids start at 1 and the script assumes that.
 
 -- =========================

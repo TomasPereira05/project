@@ -3,10 +3,10 @@ FROM postgres
 USER postgres
 WORKDIR /app
 
-COPY /src/sql/JagozSchema.sql /docker-entrypoint-initdb.d/1_create.sql
-COPY /src/sql/insert-test-data.sql /docker-entrypoint-initdb.d/2_insert-test-data.sql
+COPY repository-jdbi/src/main/resources/db/migration/V1__schema.sql /docker-entrypoint-initdb.d/1_create.sql
+COPY repository-jdbi/src/sql/insert-test-data.sql /docker-entrypoint-initdb.d/2_insert-test-data.sql
 
-COPY --chown=postgres:postgres ./tests/scripts/wait-for-postgres.sh ./bin/wait-for-postgres.sh
+COPY --chown=postgres:postgres repository-jdbi/tests/scripts/wait-for-postgres.sh ./bin/wait-for-postgres.sh
 RUN chmod +x ./bin/wait-for-postgres.sh
 
 EXPOSE 5432

@@ -3,8 +3,8 @@ services:
     container_name: db-tests
     image: jagoz-postgres-test
     build:
-      context: ./modules/repository-jdbi
-      dockerfile: ../host/tests/Dockerfile-postgres-test
+      context: ./modules
+      dockerfile: host/tests/Dockerfile-postgres-test
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: mscx2003
